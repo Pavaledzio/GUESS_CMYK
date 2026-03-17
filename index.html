@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GUESS_CMYK</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --cyan:    #00B4D8;
+      --magenta: #E040FB;
+      --yellow:  #FFD600;
+      --surface: #0D0D1A;
+      --card:    #14142B;
+      --text:    #E8E8F0;
+      --muted:   #5A5A7A;
+      --win:     #00E676;
+      --lose:    #FF5252;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Space Mono', monospace;
+      background: var(--surface);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(circle, rgba(0,180,216,0.06) 1px, transparent 1px),
+        radial-gradient(circle, rgba(224,64,251,0.04) 1px, transparent 1px);
+      background-size: 40px 40px, 80px 80px;
+      background-position: 0 0, 20px 20px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 36px 20px 60px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(52px, 12vw, 80px);
+      letter-spacing: 4px;
+      line-height: 1;
+      background: linear-gradient(135deg, var(--cyan), var(--magenta), var(--yellow));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+      text-wrap: balance;
+    }
+
+    .cmyk-dots {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 0;
+      justify-content: center;
+    }
+    .cmyk-dot { width: 12px; height: 12px; border-radius: 50%; }
+    .dot-c { background: var(--cyan);    box-shadow: 0 0 10px var(--cyan); }
+    .dot-m { background: var(--magenta); box-shadow: 0 0 10px var(--magenta); }
+    .dot-y { background: var(--yellow);  box-shadow: 0 0 10px var(--yellow); }
+    .dot-k { background: #ddd;           box-shadow: 0 0 10px rgba(255,255,255,0.4); }
+
+    /* ── Sticky bar ── */
+    .sticky-bar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      padding: 10px 0 14px;
+      margin-bottom: 4px;
+      background: linear-gradient(to bottom, var(--surface) 85%, transparent);
+    }
+
+    .sticky-inner {
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Color box — full width, tall strip */
+    .color-box {
+      width: 100%;
+      height: 120px;
+      transition: background 0.4s ease;
+      flex-shrink: 0;
+    }
+
+    /* Pips row below the color */
+    .pips-row {
+      display: flex;
+      gap: 4px;
+      padding: 10px 14px;
+    }
+
+    .pip {
+      flex: 1;
+      height: 5px;
+      border-radius: 3px;
+      background: rgba(255,255,255,0.12);
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+    .pip.active { background: var(--cyan);  box-shadow: 0 0 7px var(--cyan); }
+    .pip.used   { background: var(--lose);  box-shadow: 0 0 5px var(--lose); }
+
+    /* ── Section label ── */
+    .section-label {
+      font-size: 9px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+      padding-left: 2px;
+    }
+
+    /* ── Sliders ── */
+    .input-panel {
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      margin-bottom: 16px;
+    }
+
+    .slider-row { display: flex; flex-direction: column; gap: 8px; }
+    .slider-header { display: flex; justify-content: space-between; align-items: center; }
+    .slider-label { font-size: 11px; letter-spacing: 2px; font-weight: 700; }
+
+    .slider-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-btn {
+      flex-shrink: 0;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, transform 0.1s;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .step-btn:hover  { background: rgba(255,255,255,0.18); }
+    .step-btn:active { transform: scale(0.9); }
+    .label-c { color: var(--cyan); }
+    .label-m { color: var(--magenta); }
+    .label-y { color: var(--yellow); }
+    .label-k { color: #ccc; }
+    .slider-value { font-size: 14px; min-width: 30px; text-align: right; }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255,255,255,0.1);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].slider-c::-webkit-slider-thumb { -webkit-appearance:none; width:20px;height:20px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan);cursor:pointer; }
+    input[type="range"].slider-m::-webkit-slider-thumb { -webkit-appearance:none; width:20px;height:20px;border-radius:50%;background:var(--magenta);box-shadow:0 0 8px var(--magenta);cursor:pointer; }
+    input[type="range"].slider-y::-webkit-slider-thumb { -webkit-appearance:none; width:20px;height:20px;border-radius:50%;background:var(--yellow);box-shadow:0 0 8px var(--yellow);cursor:pointer; }
+    input[type="range"].slider-k::-webkit-slider-thumb { -webkit-appearance:none; width:20px;height:20px;border-radius:50%;background:#ccc;box-shadow:0 0 8px rgba(255,255,255,0.4);cursor:pointer; }
+    input[type="range"].slider-c::-moz-range-thumb { width:20px;height:20px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan);border:none; }
+    input[type="range"].slider-m::-moz-range-thumb { width:20px;height:20px;border-radius:50%;background:var(--magenta);box-shadow:0 0 8px var(--magenta);border:none; }
+    input[type="range"].slider-y::-moz-range-thumb { width:20px;height:20px;border-radius:50%;background:var(--yellow);box-shadow:0 0 8px var(--yellow);border:none; }
+    input[type="range"].slider-k::-moz-range-thumb { width:20px;height:20px;border-radius:50%;background:#ccc;box-shadow:0 0 8px rgba(255,255,255,0.4);border:none; }
+
+    /* ── Buttons ── */
+    .btn-row { display: flex; gap: 10px; margin-bottom: 20px; }
+    .btn {
+      flex: 1;
+      padding: 15px;
+      border: none;
+      border-radius: 10px;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .btn-primary { background: linear-gradient(135deg, var(--cyan), var(--magenta)); color: #fff; }
+    .btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,180,216,0.3); }
+    .btn-primary:active:not(:disabled) { transform: translateY(0); }
+    .btn-primary:disabled { opacity: 0.3; cursor: not-allowed; }
+    .btn-secondary { background: rgba(255,255,255,0.06); color: var(--muted); border: 1px solid rgba(255,255,255,0.1); display: none; }
+    .btn-secondary:hover { background: rgba(255,255,255,0.12); color: var(--text); }
+
+    /* ── History ── */
+    .history-section {
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .history-header { font-size: 9px; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; }
+    .attempts-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .attempt-row {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.05);
+      border-radius: 8px;
+      padding: 10px 12px;
+      animation: slideIn 0.2s ease;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-8px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    .attempt-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .attempt-num { color: var(--muted); font-size: 10px; flex-shrink: 0; }
+
+    .color-swatch-small {
+      flex: 1;
+      height: 48px;
+      border-radius: 5px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .attempt-grid {
+      display: grid;
+      grid-template-columns: repeat(4, auto);
+      gap: 4px 24px;
+      width: fit-content;
+      margin: 0 auto;
+    }
+
+    .attempt-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .val-chip { display: flex; align-items: center; gap: 3px; font-size: 11px; }
+
+    .hint { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; font-size: 11px; font-weight: 700; }
+    .hint-exact { background: rgba(0,230,118,0.15); color: var(--win); }
+    .hint-high  { background: rgba(255,82,82,0.12);  color: var(--lose); }
+    .hint-low   { background: rgba(0,180,216,0.12);  color: var(--cyan); }
+
+    /* ── Responsive ── */
+    @media (max-width: 500px) {
+      .container { padding: 24px 14px 40px; }
+      .btn { font-size: 11px; padding: 13px 8px; letter-spacing: 1px; }
+      .color-box { height: 80px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <header>
+    <h1>GUESS_CMYK</h1>
+    <p class="subtitle">Adivina los porcentajes de la muestra de color CMYK en 10 intentos.</p>
+    <div class="cmyk-dots">
+      <span class="cmyk-dot dot-c"></span>
+      <span class="cmyk-dot dot-m"></span>
+      <span class="cmyk-dot dot-y"></span>
+      <span class="cmyk-dot dot-k"></span>
+    </div>
+  </header>
+
+  <!-- Sticky bar: color full width + pips below -->
+  <div class="sticky-bar">
+    <div class="sticky-inner">
+      <div class="color-box" id="colorBox"></div>
+      <div class="pips-row" id="pips"></div>
+    </div>
+  </div>
+
+  <!-- Sliders -->
+  <div class="section-label">Tu respuesta</div>
+  <div class="input-panel">
+    <div class="slider-row">
+      <div class="slider-header">
+        <span class="slider-label label-c">C — Cyan</span>
+        <span class="slider-value" id="valC">0</span>
+      </div>
+      <div class="slider-control">
+        <button class="step-btn" onclick="step('c','C',-1)">−</button>
+        <input type="range" class="slider-c" id="c" min="0" max="100" value="0" oninput="onSlider('C','c')">
+        <button class="step-btn" onclick="step('c','C',1)">+</button>
+      </div>
+    </div>
+    <div class="slider-row">
+      <div class="slider-header">
+        <span class="slider-label label-m">M — Magenta</span>
+        <span class="slider-value" id="valM">0</span>
+      </div>
+      <div class="slider-control">
+        <button class="step-btn" onclick="step('m','M',-1)">−</button>
+        <input type="range" class="slider-m" id="m" min="0" max="100" value="0" oninput="onSlider('M','m')">
+        <button class="step-btn" onclick="step('m','M',1)">+</button>
+      </div>
+    </div>
+    <div class="slider-row">
+      <div class="slider-header">
+        <span class="slider-label label-y">Y — Yellow</span>
+        <span class="slider-value" id="valY">0</span>
+      </div>
+      <div class="slider-control">
+        <button class="step-btn" onclick="step('y','Y',-1)">−</button>
+        <input type="range" class="slider-y" id="y" min="0" max="100" value="0" oninput="onSlider('Y','y')">
+        <button class="step-btn" onclick="step('y','Y',1)">+</button>
+      </div>
+    </div>
+    <div class="slider-row">
+      <div class="slider-header">
+        <span class="slider-label label-k">K — Black</span>
+        <span class="slider-value" id="valK">0</span>
+      </div>
+      <div class="slider-control">
+        <button class="step-btn" onclick="step('k','K',-1)">−</button>
+        <input type="range" class="slider-k" id="k" min="0" max="100" value="0" oninput="onSlider('K','k')">
+        <button class="step-btn" onclick="step('k','K',1)">+</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Buttons -->
+  <div class="btn-row">
+    <button class="btn btn-primary" id="guessBtn" onclick="guess()">Intentar</button>
+    <button class="btn btn-secondary" id="restartBtn" onclick="resetGame()">↺ Otra vez</button>
+  </div>
+
+  <!-- History -->
+  <div class="history-section">
+    <div class="history-header">Historial de intentos</div>
+    <div class="attempts-list" id="history"></div>
+  </div>
+
+</div>
+
+<script>
+  let target, attemptsLeft, attemptsDone;
+
+  function rnd() { return Math.floor(Math.random() * 101); }
+
+  function cmykToRgb(c, m, y, k) {
+    c /= 100; m /= 100; y /= 100; k /= 100;
+    return {
+      r: Math.round(255 * (1 - c) * (1 - k)),
+      g: Math.round(255 * (1 - m) * (1 - k)),
+      b: Math.round(255 * (1 - y) * (1 - k))
+    };
+  }
+
+  function rgb({r, g, b}) { return `rgb(${r},${g},${b})`; }
+
+  function initGame() {
+    target = { c: rnd(), m: rnd(), y: rnd(), k: rnd() };
+    attemptsLeft = 10;
+    attemptsDone = 0;
+
+    document.getElementById("history").innerHTML = "";
+    document.getElementById("guessBtn").disabled = false;
+    document.getElementById("restartBtn").style.display = "none";
+
+    ["c","m","y","k"].forEach(id => {
+      document.getElementById(id).value = 0;
+      document.getElementById("val" + id.toUpperCase()).innerText = 0;
+    });
+
+    document.getElementById("colorBox").style.background = rgb(cmykToRgb(target.c, target.m, target.y, target.k));
+    buildPips();
+  }
+
+  function buildPips() {
+    const el = document.getElementById("pips");
+    el.innerHTML = "";
+    for (let i = 0; i < 10; i++) {
+      const pip = document.createElement("div");
+      pip.className = "pip active";
+      pip.id = `pip-${i}`;
+      el.appendChild(pip);
+    }
+  }
+
+  function onSlider(label, id) {
+    document.getElementById("val" + label).innerText = document.getElementById(id).value;
+  }
+
+  function step(id, label, dir) {
+    const el = document.getElementById(id);
+    const val = Math.min(100, Math.max(0, +el.value + dir));
+    el.value = val;
+    document.getElementById("val" + label).innerText = val;
+  }
+
+  function cmp(input, t) {
+    if (input === t) return "exact";
+    return input > t ? "high" : "low";
+  }
+
+  function ico(type) {
+    return type === "exact" ? "✓" : type === "high" ? "↓" : "↑";
+  }
+
+  function guess() {
+    if (attemptsLeft <= 0) return;
+
+    const c = +document.getElementById("c").value;
+    const m = +document.getElementById("m").value;
+    const y = +document.getElementById("y").value;
+    const k = +document.getElementById("k").value;
+
+    const hC = cmp(c, target.c), hM = cmp(m, target.m);
+    const hY = cmp(y, target.y), hK = cmp(k, target.k);
+
+    const pip = document.getElementById(`pip-${10 - attemptsLeft}`);
+    if (pip) pip.classList.replace("active", "used");
+
+    attemptsLeft--;
+    attemptsDone++;
+
+    const row = document.createElement("div");
+    row.className = "attempt-row";
+    row.innerHTML = `
+      <div class="attempt-header">
+        <span class="attempt-num">#${attemptsDone}</span>
+        <div class="color-swatch-small" style="background:${rgb(cmykToRgb(c,m,y,k))}"></div>
+      </div>
+      <div class="attempt-grid">
+        <div class="attempt-cell"><span class="val-chip"><span class="slider-label label-c" style="font-size:9px">C</span>&nbsp;${c}</span></div>
+        <div class="attempt-cell"><span class="val-chip"><span class="slider-label label-m" style="font-size:9px">M</span>&nbsp;${m}</span></div>
+        <div class="attempt-cell"><span class="val-chip"><span class="slider-label label-y" style="font-size:9px">Y</span>&nbsp;${y}</span></div>
+        <div class="attempt-cell"><span class="val-chip"><span class="slider-label label-k" style="font-size:9px">K</span>&nbsp;${k}</span></div>
+        <div class="attempt-cell"><span class="hint hint-${hC}">${ico(hC)}</span></div>
+        <div class="attempt-cell"><span class="hint hint-${hM}">${ico(hM)}</span></div>
+        <div class="attempt-cell"><span class="hint hint-${hY}">${ico(hY)}</span></div>
+        <div class="attempt-cell"><span class="hint hint-${hK}">${ico(hK)}</span></div>
+      </div>`;
+    document.getElementById("history").prepend(row);
+
+    const win = hC === "exact" && hM === "exact" && hY === "exact" && hK === "exact";
+
+    if (win) {
+      showEndBanner(`¡GANASTE EN ${attemptsDone} INTENTO${attemptsDone > 1 ? "S" : ""}!`, "win");
+      endGame(false);
+    } else if (attemptsLeft === 0) {
+      showEndBanner(`FIN DEL JUEGO\nC:${target.c} M:${target.m} Y:${target.y} K:${target.k}`, "lose");
+      endGame(true);
+    }
+  }
+
+  function showEndBanner(text, state) {
+    const existing = document.getElementById("endBanner");
+    if (existing) existing.remove();
+    const banner = document.createElement("div");
+    banner.id = "endBanner";
+    const lines = text.split("\n").map(l => `<div>${l}</div>`).join("");
+    banner.style.cssText = `
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+      font-size: 12px;
+      letter-spacing: 1px;
+      text-align: center;
+      line-height: 2;
+      border: 1px solid ${state === "win" ? "var(--win)" : "var(--lose)"};
+      color: ${state === "win" ? "var(--win)" : "var(--lose)"};
+      background: ${state === "win" ? "rgba(0,230,118,0.05)" : "rgba(255,82,82,0.05)"};
+      box-shadow: 0 0 24px ${state === "win" ? "rgba(0,230,118,0.15)" : "rgba(255,82,82,0.15)"};
+    `;
+    banner.innerHTML = lines;
+    document.querySelector(".history-section").before(banner);
+  }
+
+  function endGame(revealSolution) {
+    document.getElementById("guessBtn").disabled = true;
+    document.getElementById("restartBtn").style.display = "block";
+    for (let i = 10 - attemptsLeft; i < 10; i++) {
+      const pip = document.getElementById(`pip-${i}`);
+      if (pip) pip.classList.remove("active");
+    }
+    if (revealSolution) {
+      ["c","m","y","k"].forEach(id => {
+        document.getElementById(id).value = target[id];
+        document.getElementById("val" + id.toUpperCase()).innerText = target[id];
+      });
+    }
+  }
+
+  function resetGame() {
+    const existing = document.getElementById("endBanner");
+    if (existing) existing.remove();
+    initGame();
+  }
+
+  initGame();
+</script>
+
+</body>
+</html>
